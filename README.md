@@ -100,6 +100,8 @@ Values should follow
 
 ## Local Analysis
 
+See [Running Package Analysis](docs/running.md) for one-shot analysis, worker, end-to-end Compose, and scheduler deployment options.
+
 To run the analysis code locally, the easiest way is to use the Docker image
 `gcr.io/ossf-malware-analysis/analysis`. This can be built with
 `make build/image/analysis`, or the public images can be used instead.
