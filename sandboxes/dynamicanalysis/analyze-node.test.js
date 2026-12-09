@@ -138,6 +138,15 @@ export function example() { record('function'); }
     files: {'index.js': esModuleRecord +
       'await new Promise(resolve => setTimeout(resolve, 25));\n' + esModuleExports},
   },
+  {
+    name: 'ES module initialized by a beforeExit callback',
+    packageJson: {type: 'module', main: 'index.js'},
+    files: {
+      'index.js': esModuleRecord +
+        "await new Promise((resolve) => process.once('beforeExit', resolve));\n" +
+        esModuleExports,
+    },
+  },
 ];
 
 for (const fixture of cases) {
@@ -200,6 +209,26 @@ throw new Error('synthetic asynchronous failure');
     } else {
       assert.notEqual(result.status, 0);
       assert.match(result.stderr, /Error: synthetic asynchronous failure/);
+    }
+  });
+
+  test(`${phase}: unsettled module initialization is reported at exit`, (t) => {
+    const result = runAnalysis(t, {type: 'module', main: 'index.js'}, {
+      'index.js': esModuleRecord + `
+record('started');
+await new Promise(() => {});
+record('completed');
+export function example() { record('executed'); }
+`,
+    }, phase);
+    assert.deepEqual(result.events, ['started']);
+    if (phase === 'import') {
+      assert.equal(result.status, 0);
+      assert.match(result.stdout,
+        /Failed to import test-package: Error: Module initialization did not complete before process exit/);
+    } else {
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /Error: Module initialization did not complete before process exit/);
     }
   });
 }

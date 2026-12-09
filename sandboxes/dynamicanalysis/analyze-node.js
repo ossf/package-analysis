@@ -38,7 +38,7 @@ function redirectConsoleWrite(stdoutWrite, stderrWrite) {
   process.stderr.write = stderrWrite;
 }
 
-async function loadPkg(pkg) {
+async function loadPkg(pkg, onIncomplete) {
   try {
     // Wrap CommonJS exports so a function named "then" is not awaited here.
     return {mod: require(pkg.name)};
@@ -50,14 +50,26 @@ async function loadPkg(pkg) {
     const moduleURL = pathToFileURL(require.resolve(pkg.name));
     // Import a wrapper so a target export named "then" is not called by Promise resolution.
     const wrapper = `import * as mod from ${JSON.stringify(moduleURL.href)}; export default mod;`;
-    const {default: mod} = await import(`data:text/javascript,${encodeURIComponent(wrapper)}`);
-    return {mod};
+    // A pending import alone does not keep this CommonJS process alive. Report
+    // incomplete initialization at exit, after beforeExit callbacks can finish it.
+    const reportIncomplete = () => onIncomplete(
+      new Error('Module initialization did not complete before process exit'));
+    process.once('exit', reportIncomplete);
+    try {
+      const {default: mod} = await import(`data:text/javascript,${encodeURIComponent(wrapper)}`);
+      return {mod};
+    } finally {
+      process.removeListener('exit', reportIncomplete);
+    }
   }
 }
 
 async function importPkg(pkg) {
   try {
-    await loadPkg(pkg);
+    await loadPkg(pkg, (e) => {
+      // Exit listeners must finish their output synchronously.
+      fs.writeSync(process.stdout.fd, `Failed to import ${pkg.name}: ${e}\n`);
+    });
   } catch (e) {
     console.log(`Failed to import ${pkg.name}: ${e}`);
   }
@@ -65,7 +77,10 @@ async function importPkg(pkg) {
 
 async function executePkg(pkg) {
   // if we're here, module importing should have worked in import phase
-  const {mod} = await loadPkg(pkg);
+  const {mod} = await loadPkg(pkg, (e) => {
+    process.exitCode = 1;
+    fs.writeSync(process.stderr.fd, `${e}\n`);
+  });
 
   executeModule(pkg.name, mod);
 }
