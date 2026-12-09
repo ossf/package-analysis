@@ -55,7 +55,7 @@ func (p *PkgManager) Ecosystem() pkgecosystem.Ecosystem {
 }
 
 func (p *PkgManager) Latest(name string) (*Pkg, error) {
-	name = normalizePkgName(name)
+	name = p.normalizePkgName(name)
 	version, err := p.latestVersion(name)
 	if err != nil {
 		return nil, err
@@ -69,7 +69,7 @@ func (p *PkgManager) Latest(name string) (*Pkg, error) {
 
 func (p *PkgManager) Local(name, version, localPath string) *Pkg {
 	return &Pkg{
-		name:    normalizePkgName(name),
+		name:    p.normalizePkgName(name),
 		version: version,
 		local:   localPath,
 		manager: p,
@@ -78,7 +78,7 @@ func (p *PkgManager) Local(name, version, localPath string) *Pkg {
 
 func (p *PkgManager) Package(name, version string) *Pkg {
 	return &Pkg{
-		name:    normalizePkgName(name),
+		name:    p.normalizePkgName(name),
 		version: version,
 		manager: p,
 	}
@@ -128,6 +128,11 @@ func (p *PkgManager) ExtractArchive(archivePath, outputDir string) error {
 	return fmt.Errorf("archive extraction not implemented for %s", p.Ecosystem())
 }
 
-func normalizePkgName(pkg string) string {
-	return strings.ToLower(pkg)
+func (p *PkgManager) normalizePkgName(pkg string) string {
+	switch p.ecosystem {
+	case pkgecosystem.PyPI, pkgecosystem.Packagist:
+		return strings.ToLower(pkg)
+	default:
+		return pkg
+	}
 }
