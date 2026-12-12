@@ -88,7 +88,7 @@ To build the analysis and scheduler images yourself for the docker-compose, you 
 ```
 # In package-analysis
 
-make build_analysis_image build_scheduler_image
+make build/image/analysis build/image/scheduler
 
 # In package-feeds
 docker build . -t gcr.io/ossf-malware-analysis/scheduled-feeds:latest
