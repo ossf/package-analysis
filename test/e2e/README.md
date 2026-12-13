@@ -15,7 +15,7 @@ The test is orchestrated using docker-compose, using an adapted setup based on t
 In the top-level project directory, run
 
 ```shell
-$ make RELEASE_TAG=test build_prod_images sync_prod_sandboxes # rebuild images with 'test' tag
+$ make RELEASE_TAG=test build sync # rebuild images with 'test' tag
 $ make e2e_test_start
 
 ```
@@ -33,8 +33,8 @@ $ make e2e_test_stop
 Output can be found at http://localhost:9000/minio/package-analysis,
 using the following credentials for authentication:
 
-- username: `minio`
-- password: `minio123`
+- username: `rustfs`
+- password: `rustfs123`
 
 ## Logs Access
 
