@@ -20,8 +20,8 @@ You may need to run `curl` again if package-feeds is not yet running.
 Output can be found at http://localhost:9000/minio/package-analysis,
 using the following credentials for authentication:
 
-- username: `minio`
-- password: `minio123`
+- username: `rustfs`
+- password: `rustfs123`
 
 ## Logs Access
 

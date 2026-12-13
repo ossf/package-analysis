@@ -5,7 +5,7 @@
 # NO_PUBKEY B53DC80D13EDEF05 [kubectl]
 
 # buildpack-deps 24.04 [ubuntu]
-FROM buildpack-deps:24.04@sha256:48a08de20b86d99a39f413b3b8521f3ca741487d2d9d7394b6d4ab8a7498cc15 AS image
+FROM buildpack-deps:24.04@sha256:2dbc0876e35c0a654cd04173009caf54e604e45d7e2f1433c3830706f1496149 AS image
 
 # All intermediate files during first-stage build are stored under /setup
 # This directory is removed before second-stage build (i.e. copying runtime files to an empty image)
@@ -17,9 +17,9 @@ ENV DEBIAN_FRONTEND="noninteractive"
 # as it related to interactive configuration anyway
 ENV DEBCONF_NOWARNINGS="yes"
 # Define the version of Kubernetes to use.
-ENV K8S_VERSION="v1.35"
+ENV K8S_VERSION="v1.37"
 # Define the major version of Node.js to use.
-ENV NODE_MAJOR=24
+ENV NODE_MAJOR=26
 
 # setup repo for kubectl
 RUN curl -fsSL "https://pkgs.k8s.io/core:/stable:/${K8S_VERSION}/deb/Release.key" | gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg && \
@@ -81,10 +81,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 	php-zip \
 	php-gd
 
-# Install Composer
+# Install Composer, LTS version
 RUN php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');" && \
     php -r "if (hash_file('sha384', 'composer-setup.php') === file_get_contents('https://composer.github.io/installer.sig')) { echo 'Installer verified'; } else { echo 'Installer corrupt'; unlink('composer-setup.php'); } echo PHP_EOL;" && \
-    php composer-setup.php --version=2.5.8 && \
+    php composer-setup.php --version=2.2.33 && \
     php -r "unlink('composer-setup.php');" && \
     mv composer.phar /usr/local/bin/
 
@@ -95,7 +95,7 @@ RUN php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');" &&
 WORKDIR /setup/node
 RUN apt-get update && apt-get install -y --no-install-recommends \
 	nodejs
-RUN npm install -g bun@1.3.14
+RUN npm install -g bun@1.4.5
 COPY bowerrc /app/.bowerrc
 
 

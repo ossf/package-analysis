@@ -1,4 +1,4 @@
-FROM python:3.9@sha256:edee3d665aba1d84f5344eca825d0de34b38dbf77a776cafd9df65c67e240866
+FROM python:3.14.11@sha256:38299adf50ec9b8cc70f7578c1f18c17d151c41a527915db0a4f338a16cad465
 
 WORKDIR /sample_python_package
 
