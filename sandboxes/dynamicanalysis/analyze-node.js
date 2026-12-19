@@ -8,6 +8,7 @@
 const {spawnSync} = require('child_process');
 const fs = require('fs');
 const process = require('process');
+const {pathToFileURL} = require('url');
 
 const executionLogPath = '/execution.log';
 
@@ -37,17 +38,49 @@ function redirectConsoleWrite(stdoutWrite, stderrWrite) {
   process.stderr.write = stderrWrite;
 }
 
-function importPkg(pkg) {
+async function loadPkg(pkg, onIncomplete) {
   try {
-    require(pkg.name);
+    // Wrap CommonJS exports so a function named "then" is not awaited here.
+    return {mod: require(pkg.name)};
+  } catch (e) {
+    if (e?.code !== 'ERR_REQUIRE_ESM' && e?.code !== 'ERR_REQUIRE_ASYNC_MODULE') {
+      throw e;
+    }
+    // import() does not search NODE_PATH, which locates packages in the sandbox.
+    const moduleURL = pathToFileURL(require.resolve(pkg.name));
+    // Import a wrapper so a target export named "then" is not called by Promise resolution.
+    const wrapper = `import * as mod from ${JSON.stringify(moduleURL.href)}; export default mod;`;
+    // A pending import alone does not keep this CommonJS process alive. Report
+    // incomplete initialization at exit, after beforeExit callbacks can finish it.
+    const reportIncomplete = () => onIncomplete(
+      new Error('Module initialization did not complete before process exit'));
+    process.once('exit', reportIncomplete);
+    try {
+      const {default: mod} = await import(`data:text/javascript,${encodeURIComponent(wrapper)}`);
+      return {mod};
+    } finally {
+      process.removeListener('exit', reportIncomplete);
+    }
+  }
+}
+
+async function importPkg(pkg) {
+  try {
+    await loadPkg(pkg, (e) => {
+      // Exit listeners must finish their output synchronously.
+      fs.writeSync(process.stdout.fd, `Failed to import ${pkg.name}: ${e}\n`);
+    });
   } catch (e) {
     console.log(`Failed to import ${pkg.name}: ${e}`);
   }
 }
 
-function executePkg(pkg) {
+async function executePkg(pkg) {
   // if we're here, module importing should have worked in import phase
-  let mod = require(pkg.name);
+  const {mod} = await loadPkg(pkg, (e) => {
+    process.exitCode = 1;
+    fs.writeSync(process.stderr.fd, `${e}\n`);
+  });
 
   executeModule(pkg.name, mod);
 }
@@ -198,5 +231,14 @@ if (!Array.from(phases.keys()).includes(phase)) {
   process.exit(1);
 }
 
-// Execute the phase
-phases.get(phase).forEach((f) => f(pkg));
+// Execute the phase, waiting for asynchronous module initialization.
+async function runPhase() {
+  for (const f of phases.get(phase)) {
+    await f(pkg);
+  }
+}
+
+runPhase().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
