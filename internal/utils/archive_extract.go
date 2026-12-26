@@ -67,8 +67,9 @@ func extractTar(tarStream io.Reader, outputDir string) error {
 
 		switch header.Typeflag {
 		case tar.TypeDir:
-			// make dir only readable by current user
-			if err = os.Mkdir(outputPath, os.FileMode(header.Mode)); err != nil {
+			// A file or a nested directory listed earlier may already have created this
+			// directory or its parents, so MkdirAll rather than Mkdir.
+			if err = os.MkdirAll(outputPath, header.FileInfo().Mode().Perm()); err != nil {
 				return fmt.Errorf("mkdir failed: %w", err)
 			}
 		case tar.TypeReg:
