@@ -207,6 +207,73 @@ func TestExtractMissingParentDir(t *testing.T) {
 	}
 }
 
+// Archives written by some tools list a directory entry after a file inside it,
+// after a nested directory, or more than once. All of them are valid.
+func TestExtractDirEntryForExistingDir(t *testing.T) {
+	tests := []struct {
+		name     string
+		headers  []*tar.Header
+		wantDir  string
+		wantFile string
+	}{
+		{
+			name: "file before its directory",
+			headers: []*tar.Header{
+				makeFileHeader("package/lib/index.js", 10),
+				makeDirHeader("package/lib/"),
+			},
+			wantFile: "package/lib/index.js",
+		},
+		{
+			name: "directory listed twice",
+			headers: []*tar.Header{
+				makeDirHeader("package/"),
+				makeDirHeader("package/"),
+				makeFileHeader("package/a.txt", 10),
+			},
+			wantFile: "package/a.txt",
+		},
+		{
+			name: "nested directory before its parent",
+			headers: []*tar.Header{
+				makeDirHeader("package/lib/deep/"),
+				makeDirHeader("package/"),
+				makeFileHeader("package/lib/deep/a.txt", 10),
+			},
+			wantDir:  "package/lib",
+			wantFile: "package/lib/deep/a.txt",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, archivePath, extractPath, err := makePaths(t, "existing-dir")
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = doExtractionTest(archivePath, extractPath, tt.headers, func() error {
+				if tt.wantDir != "" {
+					info, err := os.Stat(filepath.Join(extractPath, filepath.FromSlash(tt.wantDir)))
+					if err != nil || !info.IsDir() {
+						return fmt.Errorf("expected directory %s: %w", tt.wantDir, err)
+					}
+				}
+				info, err := os.Stat(filepath.Join(extractPath, filepath.FromSlash(tt.wantFile)))
+				if err != nil {
+					return fmt.Errorf("stat extracted file: %w", err)
+				}
+				if info.Size() != 10 {
+					return fmt.Errorf("expected size 10, got %d", info.Size())
+				}
+				return nil
+			})
+			if err != nil {
+				t.Errorf("Error: %v", err)
+			}
+		})
+	}
+}
+
 func TestExtractAbsolutePathTarGzFile(t *testing.T) {
 	testName := "abs-path"
 
